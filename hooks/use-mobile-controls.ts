@@ -1,8 +1,6 @@
+"use client"
 
 import { useEffect, useState } from "react"
-
-
- // Detects mobile, manages fullscreen, orientation lock, and virtual joystick state.
 
 export function useMobileControls() {
   const [isMobile, setIsMobile] = useState(false)
@@ -13,48 +11,18 @@ export function useMobileControls() {
 
   // Detect mobile
   useEffect(() => {
-    setIsMobile("ontouchstart" in window)
+    setIsMobile("ontouchstart" in window || navigator.maxTouchPoints > 0)
   }, [])
 
-  // Fullscreen + orientation lock on game start
+  // Orientation warning
   useEffect(() => {
     if (!isMobile) return
-
-    const requestFullscreen = async () => {
-      try {
-        const elem = document.documentElement
-        if (elem.requestFullscreen) {
-          await elem.requestFullscreen()
-        } else if ((elem as unknown as { webkitRequestFullscreen?: () => Promise<void> }).webkitRequestFullscreen) {
-          await (elem as unknown as { webkitRequestFullscreen: () => Promise<void> }).webkitRequestFullscreen()
-        }
-      } catch {
-        // ignore
-      }
-    }
-
-    const lockOrientation = async () => {
-      try {
-        const screenOrientation = screen.orientation as unknown as {
-          lock?: (orientation: string) => Promise<void>
-        }
-        if (screenOrientation.lock) {
-          await screenOrientation.lock("landscape")
-        }
-      } catch {
-        // Not supported — fallback to warning
-      }
-    }
-
-    // Check orientation
     const checkOrientation = () => {
       setOrientationWarning(window.innerHeight > window.innerWidth)
     }
-
     checkOrientation()
     window.addEventListener("resize", checkOrientation)
     window.addEventListener("orientationchange", checkOrientation)
-
     return () => {
       window.removeEventListener("resize", checkOrientation)
       window.removeEventListener("orientationchange", checkOrientation)
@@ -63,13 +31,15 @@ export function useMobileControls() {
 
   const handleJoystickStart = (e: React.TouchEvent) => {
     e.preventDefault()
+    e.stopPropagation()
     setJoystickActive(true)
   }
 
   const handleJoystickMove = (e: React.TouchEvent) => {
-    if (!joystickActive) return
     e.preventDefault()
+    e.stopPropagation()
 
+   
     const touch = e.touches[0]
     const joystick = e.currentTarget as HTMLElement
     const rect = joystick.getBoundingClientRect()
@@ -79,7 +49,7 @@ export function useMobileControls() {
     const dx = touch.clientX - centerX
     const dy = touch.clientY - centerY
     const distance = Math.sqrt(dx * dx + dy * dy)
-    const maxDistance = 50
+    const maxDistance = rect.width / 2
 
     if (distance > 0) {
       const normalized = Math.min(distance, maxDistance) / maxDistance
@@ -90,16 +60,22 @@ export function useMobileControls() {
     }
   }
 
-  const handleJoystickEnd = () => {
+  const handleJoystickEnd = (e: React.TouchEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
     setJoystickActive(false)
     setJoystickPos({ x: 0, y: 0 })
   }
 
-  const handleShootStart = () => {
+  const handleShootStart = (e: React.TouchEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
     setShootButtonPressed(true)
   }
 
-  const handleShootEnd = () => {
+  const handleShootEnd = (e: React.TouchEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
     setShootButtonPressed(false)
   }
 
