@@ -991,14 +991,14 @@ export function ChickenAlienGame() {
         onMouseDown={handleMouseDown}
         onMouseUp={handleMouseUp}
         onTouchMove={handleTouchMove}
- onTouchStartCanvas={() => {
+onTouchStartCanvas={(e) => {
   if (gameState === "playing") {
-    handleShootStart()
+    handleShootStart(e)
   }
 }}
-onTouchEndCanvas={() => {
+onTouchEndCanvas={(e) => {
   if (gameState === "playing") {
-    handleShootEnd()
+    handleShootEnd(e)
   }
 }}
       />

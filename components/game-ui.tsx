@@ -15,28 +15,22 @@ export type GameUIProps = {
   joystickActive: boolean
   joystickPos: { x: number; y: number }
   shootButtonPressed: boolean
-
-  // Callbacks
   onStartGame: () => void
   onRestartGame: () => void
   onToggleSound: () => void
   onInitAudio: () => void
-
-  // Mobile controls
   onJoystickStart: (e: React.TouchEvent) => void
   onJoystickMove: (e: React.TouchEvent) => void
-  onJoystickEnd: () => void
-  onShootStart: () => void
-  onShootEnd: () => void
-
-  // Canvas
+  onJoystickEnd: (e: React.TouchEvent) => void
+  onShootStart: (e: React.TouchEvent) => void
+  onShootEnd: (e: React.TouchEvent) => void
   canvasRef: React.RefObject<HTMLCanvasElement | null>
   onMouseMove: (e: React.MouseEvent<HTMLCanvasElement>) => void
   onMouseDown: () => void
   onMouseUp: () => void
   onTouchMove: (e: React.TouchEvent<HTMLCanvasElement>) => void
-  onTouchStartCanvas: () => void
-  onTouchEndCanvas: () => void
+  onTouchStartCanvas: (e: React.TouchEvent<HTMLCanvasElement>) => void
+  onTouchEndCanvas: (e: React.TouchEvent<HTMLCanvasElement>) => void
 }
 
 export function GameUI(props: GameUIProps) {
@@ -72,7 +66,7 @@ export function GameUI(props: GameUIProps) {
     <div className="relative w-full h-screen bg-gradient-to-b from-slate-900 to-slate-950 flex items-center justify-center overflow-hidden">
       <canvas
         ref={canvasRef}
-        className="border-2 border-slate-700 rounded-lg shadow-2xl"
+        className="border-2 border-slate-700 rounded-lg shadow-2xl touch-none"
         onMouseMove={onMouseMove}
         onMouseDown={onMouseDown}
         onMouseUp={onMouseUp}
@@ -155,26 +149,23 @@ export function GameUI(props: GameUIProps) {
             onTouchStart={onJoystickStart}
             onTouchMove={onJoystickMove}
             onTouchEnd={onJoystickEnd}
+            onTouchCancel={onJoystickEnd}
           >
             <div
-              className="h-14 w-14 rounded-full border-2 border-white/40 bg-white/30 shadow-lg"
+              className="h-14 w-14 rounded-full border-2 border-white/40 bg-white/30 shadow-lg pointer-events-none"
               style={{
                 transform: `translate(${joystickPos.x * 40}px, ${joystickPos.y * 40}px)`,
               }}
             />
           </div>
 
-          {/* Shoot Button */}
+          {/* Shoot Button  */}
           <button
+            type="button"
             className="absolute bottom-6 right-6 flex h-24 w-24 items-center justify-center rounded-full border-2 border-red-300/60 bg-gradient-to-br from-red-500/60 to-red-700/60 text-4xl shadow-lg backdrop-blur-sm active:from-red-600/80 active:to-red-800/80 active:shadow-xl select-none touch-none z-10"
-            onTouchStart={(e) => {
-              e.preventDefault()
-              onShootStart()
-            }}
-            onTouchEnd={(e) => {
-              e.preventDefault()
-              onShootEnd()
-            }}
+            onTouchStart={onShootStart}
+            onTouchEnd={onShootEnd}
+            onTouchCancel={onShootEnd}
           >
             🥚
           </button>
