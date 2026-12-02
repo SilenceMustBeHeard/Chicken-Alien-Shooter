@@ -15,22 +15,23 @@ export type GameUIProps = {
   joystickActive: boolean
   joystickPos: { x: number; y: number }
   shootButtonPressed: boolean
+  aimActive: boolean
+
   onStartGame: () => void
   onRestartGame: () => void
   onToggleSound: () => void
   onInitAudio: () => void
-  onJoystickStart: (e: React.TouchEvent) => void
-  onJoystickMove: (e: React.TouchEvent) => void
-  onJoystickEnd: (e: React.TouchEvent) => void
-  onShootStart: (e: React.TouchEvent) => void
-  onShootEnd: (e: React.TouchEvent) => void
+
+  onStun: () => void
+  onCharge: () => void
+
   canvasRef: React.RefObject<HTMLCanvasElement | null>
   onMouseMove: (e: React.MouseEvent<HTMLCanvasElement>) => void
   onMouseDown: () => void
   onMouseUp: () => void
+  onTouchStart: (e: React.TouchEvent<HTMLCanvasElement>) => void
   onTouchMove: (e: React.TouchEvent<HTMLCanvasElement>) => void
-  onTouchStartCanvas: (e: React.TouchEvent<HTMLCanvasElement>) => void
-  onTouchEndCanvas: (e: React.TouchEvent<HTMLCanvasElement>) => void
+  onTouchEnd: (e: React.TouchEvent<HTMLCanvasElement>) => void
 }
 
 export function GameUI(props: GameUIProps) {
@@ -44,22 +45,20 @@ export function GameUI(props: GameUIProps) {
     joystickActive,
     joystickPos,
     shootButtonPressed,
+    aimActive,
     onStartGame,
     onRestartGame,
     onToggleSound,
     onInitAudio,
-    onJoystickStart,
-    onJoystickMove,
-    onJoystickEnd,
-    onShootStart,
-    onShootEnd,
+    onStun,
+    onCharge,
     canvasRef,
     onMouseMove,
     onMouseDown,
     onMouseUp,
+    onTouchStart,
     onTouchMove,
-    onTouchStartCanvas,
-    onTouchEndCanvas,
+    onTouchEnd,
   } = props
 
   return (
@@ -70,14 +69,15 @@ export function GameUI(props: GameUIProps) {
         onMouseMove={onMouseMove}
         onMouseDown={onMouseDown}
         onMouseUp={onMouseUp}
+        onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
-        onTouchStart={onTouchStartCanvas}
-        onTouchEnd={onTouchEndCanvas}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchEnd}
       />
 
       {/* Start Menu */}
       {gameState === "menu" && (
-        <div className="absolute inset-0 bg-black/80 flex items-center justify-center backdrop-blur-sm transition-opacity duration-500 z-20">
+        <div className="absolute inset-0 bg-black/80 flex items-center justify-center backdrop-blur-sm z-20">
           <div className="text-center space-y-6 px-4">
             <h1 className="text-6xl font-bold text-yellow-400 drop-shadow-lg animate-pulse">
               Chicken vs Aliens
@@ -103,7 +103,7 @@ export function GameUI(props: GameUIProps) {
 
       {/* Game Over */}
       {gameState === "gameOver" && (
-        <div className="absolute inset-0 bg-black/80 flex items-center justify-center backdrop-blur-sm transition-opacity duration-500 z-20">
+        <div className="absolute inset-0 bg-black/80 flex items-center justify-center backdrop-blur-sm z-20">
           <div className="text-center space-y-6 px-4">
             <h2 className="text-5xl font-bold text-red-500 drop-shadow-lg">Game Over</h2>
             <div className="space-y-3 text-2xl text-white">
@@ -143,32 +143,54 @@ export function GameUI(props: GameUIProps) {
       {/* Mobile Controls */}
       {isMobile && gameState === "playing" && (
         <>
-          {/* Joystick  */}
+          {/* Stun — up left */}
+          <button
+            type="button"
+            className="absolute top-20 left-6 h-14 w-14 rounded-full border-2 border-yellow-300/40 bg-yellow-500/30 backdrop-blur-sm text-2xl flex items-center justify-center active:bg-yellow-500/60 touch-none select-none z-10"
+            onTouchStart={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              onStun()
+            }}
+          >
+            💥
+          </button>
+
+          {/* Charge — up right */}
+          <button
+            type="button"
+            className="absolute top-20 right-6 h-14 w-14 rounded-full border-2 border-orange-300/40 bg-orange-500/30 backdrop-blur-sm text-2xl flex items-center justify-center active:bg-orange-500/60 touch-none select-none z-10"
+            onTouchStart={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              onCharge()
+            }}
+          >
+            ⚡
+          </button>
+
+          {/* Joystick visual down left */}
           <div
-            className="absolute bottom-6 left-6 flex h-32 w-32 items-center justify-center rounded-full border-2 border-white/20 bg-white/5 backdrop-blur-sm select-none touch-none z-10"
-            onTouchStart={onJoystickStart}
-            onTouchMove={onJoystickMove}
-            onTouchEnd={onJoystickEnd}
-            onTouchCancel={onJoystickEnd}
+            className="absolute bottom-6 left-6 h-32 w-32 rounded-full border-2 border-white/20 bg-white/5 backdrop-blur-sm pointer-events-none z-10"
+            style={{ opacity: joystickActive ? 0.7 : 0.3 }}
           >
             <div
-              className="h-14 w-14 rounded-full border-2 border-white/40 bg-white/30 shadow-lg pointer-events-none"
+              className="absolute top-1/2 left-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/40 bg-white/30 shadow-lg"
               style={{
-                transform: `translate(${joystickPos.x * 40}px, ${joystickPos.y * 40}px)`,
+                transform: `translate(calc(-50% + ${joystickPos.x * 40}px), calc(-50% + ${joystickPos.y * 40}px))`,
               }}
             />
           </div>
 
-          {/* Shoot Button  */}
-          <button
-            type="button"
-            className="absolute bottom-6 right-6 flex h-24 w-24 items-center justify-center rounded-full border-2 border-red-300/60 bg-gradient-to-br from-red-500/60 to-red-700/60 text-4xl shadow-lg backdrop-blur-sm active:from-red-600/80 active:to-red-800/80 active:shadow-xl select-none touch-none z-10"
-            onTouchStart={onShootStart}
-            onTouchEnd={onShootEnd}
-            onTouchCancel={onShootEnd}
+          {/* Aim indicator — down right */}
+          <div
+            className="absolute bottom-6 right-6 h-32 w-32 rounded-full border-2 border-red-300/20 bg-red-500/5 backdrop-blur-sm pointer-events-none z-10"
+            style={{ opacity: aimActive ? 0.7 : 0.3 }}
           >
-            🥚
-          </button>
+            <div className="absolute inset-0 flex items-center justify-center text-4xl">
+              🥚
+            </div>
+          </div>
         </>
       )}
     </div>

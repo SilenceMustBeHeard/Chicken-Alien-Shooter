@@ -1,4 +1,3 @@
-// hooks/use-player.ts
 
 import type { RefObject } from "react"
 import type { Player } from "@/lib/game/types"
@@ -13,6 +12,8 @@ export type UsePlayerOptions = {
   joystickActive: boolean
   joystickPos: { x: number; y: number }
   shootButtonPressed: boolean
+  aimAngle?: number
+  aimActive?: boolean
   shoot: (canvas: HTMLCanvasElement, angle?: number) => void
   onCharge: () => void
   onStun: () => void
@@ -60,7 +61,13 @@ export function usePlayer(options: UsePlayerOptions) {
       joystickPos: options.joystickPos,
       shootButtonPressed: options.shootButtonPressed,
       deltaTime,
-      shoot: () => options.shoot(canvas),
+      shoot: () => {
+        if (options.aimActive && options.aimAngle !== undefined) {
+          options.shoot(canvas, options.aimAngle)
+        } else {
+          options.shoot(canvas)
+        }
+      },
       onCharge: options.onCharge,
       onStun: options.onStun,
     })
