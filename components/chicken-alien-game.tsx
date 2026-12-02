@@ -53,20 +53,6 @@ export function ChickenAlienGame() {
   const [soundEnabled, setSoundEnabled] = useState(false)
   const [finalWave, setFinalWave] = useState(0)
 
-  // Mobile controls hook 
-  const {
-    isMobile,
-    joystickActive,
-    joystickPos,
-    shootButtonPressed,
-    orientationWarning,
-    handleJoystickStart,
-    handleJoystickMove,
-    handleJoystickEnd,
-    handleShootStart,
-    handleShootEnd,
-  } = useMobileControls()
-
   // Game refs
   const playerRef = useRef<Player | null>(null)
   const gameStateRef = useRef<GameState>("menu")
@@ -88,6 +74,10 @@ export function ChickenAlienGame() {
   const screenShakeYRef = useRef(0)
   const gameTimeRef = useRef(0)
   const animationIdRef = useRef<number | null>(null)
+
+  // Pending actions (stun / charge)
+  const pendingStunRef = useRef(false)
+  const pendingChargeRef = useRef(false)
 
   const getAlienColor = (type: EnemyType): string => {
     return ALIEN_COLORS[type] ?? "#00ff00"
@@ -140,6 +130,17 @@ export function ChickenAlienGame() {
     stunSound,
   } = useAudio(soundEnabled)
 
+  // Mobile controls (приема playerRef)
+  const mobileControls = useMobileControls({
+    playerRef,
+    onStun: () => {
+      pendingStunRef.current = true
+    },
+    onCharge: () => {
+      pendingChargeRef.current = true
+    },
+  })
+
   // Shoot
   const shoot = (canvas: HTMLCanvasElement, angle?: number) => {
     const player = playerRef.current
@@ -191,10 +192,12 @@ export function ChickenAlienGame() {
     keysRef,
     mouseRef,
     playerRef,
-    isMobile,
-    joystickActive,
-    joystickPos,
-    shootButtonPressed,
+    isMobile: mobileControls.isMobile,
+    joystickActive: mobileControls.joystickActive,
+    joystickPos: mobileControls.joystickPos,
+    shootButtonPressed: mobileControls.shootButtonPressed,
+    aimAngle: mobileControls.aimAngle,
+    aimActive: mobileControls.aimActive,
     shoot,
     onCharge: () => {
       chargeSound()
@@ -545,9 +548,9 @@ export function ChickenAlienGame() {
     setScore(0)
   }
 
-  // Fullscreen + orientation lock (self-contained)
+  // Fullscreen + orientation lock
   const enterMobileFullscreen = () => {
-    if (!isMobile) return
+    if (!mobileControls.isMobile) return
     try {
       document.documentElement.requestFullscreen?.().catch(() => {})
     } catch {
@@ -564,17 +567,8 @@ export function ChickenAlienGame() {
   }
 
   const handleTouchMove = (e: React.TouchEvent<HTMLCanvasElement>) => {
-    if (!joystickActive && gameState === "playing") {
-      e.preventDefault()
-      const touch = e.touches[0]
-      const canvas = canvasRef.current
-      if (!canvas) return
-      const rect = canvas.getBoundingClientRect()
-      const scaleX = canvas.width / rect.width
-      const scaleY = canvas.height / rect.height
-      mouseRef.current.x = (touch.clientX - rect.left) * scaleX
-      mouseRef.current.y = (touch.clientY - rect.top) * scaleY
-    }
+    
+    mobileControls.handleTouchMove(e)
   }
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -619,13 +613,57 @@ export function ChickenAlienGame() {
       screenShakeYRef.current = 0
     }
 
+    // Pending stun 
+    if (pendingStunRef.current) {
+      pendingStunRef.current = false
+      stunSound()
+      if (player.stunCooldown <= 0 && !player.isCharging) {
+        player.stunCooldown = 10000
+        addFloatingText(player.x, player.y - 40, "CACA-DOO!", "#ffff00", 24)
+        addScreenShake(8)
+        enemiesRef.current.forEach((enemy) => {
+          enemy.stunned = true
+          enemy.stunnedTime = 3000
+        })
+      }
+    }
+
+    // Pending charge 
+    if (pendingChargeRef.current) {
+      pendingChargeRef.current = false
+      chargeSound()
+      if (!player.isCharging && player.chargeCooldown <= 0) {
+        let dirX = 0
+        let dirY = 0
+        if (mobileControls.joystickActive && (mobileControls.joystickPos.x !== 0 || mobileControls.joystickPos.y !== 0)) {
+          dirX = mobileControls.joystickPos.x
+          dirY = mobileControls.joystickPos.y
+        } else {
+          const angle = mobileControls.aimActive ? mobileControls.aimAngle : 0
+          dirX = Math.cos(angle)
+          dirY = Math.sin(angle)
+        }
+        const len = Math.sqrt(dirX * dirX + dirY * dirY) || 1
+        player.isCharging = true
+        player.chargeDistance = 0
+        player.chargeCooldown = 15000
+        player.chargeDirection = { x: dirX / len, y: dirY / len }
+        player.chargeReady = false
+
+        addFloatingText(player.x, player.y - 40, "CHARGE!", "#ff0000", 24)
+        addScreenShake(10)
+      }
+    }
+
     updatePlayer(canvas, deltaTime)
 
+    // Spawn boss
     if (waveRef.current - lastBossWaveRef.current >= 5 && !bossRef.current) {
       spawnBoss(canvas)
       lastBossWaveRef.current = waveRef.current
     }
 
+    // Spawn enemies
     if (!bossRef.current) {
       spawnTimerRef.current += deltaTime
       if (spawnTimerRef.current > currentSpawnInterval) {
@@ -646,6 +684,7 @@ export function ChickenAlienGame() {
       powerUpTimerRef.current = 0
     }
 
+    // Spawn saucers
     saucerSpawnTimerRef.current += deltaTime
     if (saucerSpawnTimerRef.current > 12000 && flyingSaucersRef.current.length < 2) {
       spawnFlyingSaucer(canvas)
@@ -927,7 +966,6 @@ export function ChickenAlienGame() {
     draw,
   })
 
-  // startGame
   const startGame = () => {
     initAudio()
     initPlayer()
@@ -944,7 +982,7 @@ export function ChickenAlienGame() {
     startGame()
   }
 
-  // Event listeners
+  // Keyboard listeners
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       keysRef.current.add(e.key.toLowerCase())
@@ -973,43 +1011,32 @@ export function ChickenAlienGame() {
         finalKillCount={finalKillCount}
         finalWave={finalWave}
         soundEnabled={soundEnabled}
-        isMobile={isMobile}
-        joystickActive={joystickActive}
-        joystickPos={joystickPos}
-        shootButtonPressed={shootButtonPressed}
+        isMobile={mobileControls.isMobile}
+        joystickActive={mobileControls.joystickActive}
+        joystickPos={mobileControls.joystickPos}
+        shootButtonPressed={mobileControls.shootButtonPressed}
+        aimActive={mobileControls.aimActive}
         onStartGame={startGame}
         onRestartGame={restartGame}
         onToggleSound={() => setSoundEnabled(!soundEnabled)}
         onInitAudio={initAudio}
-        onJoystickStart={handleJoystickStart}
-        onJoystickMove={handleJoystickMove}
-        onJoystickEnd={handleJoystickEnd}
-        onShootStart={handleShootStart}
-        onShootEnd={handleShootEnd}
+        onStun={mobileControls.triggerStun}
+        onCharge={mobileControls.triggerCharge}
         canvasRef={canvasRef}
         onMouseMove={handleMouseMove}
         onMouseDown={handleMouseDown}
         onMouseUp={handleMouseUp}
-        onTouchMove={handleTouchMove}
-onTouchStartCanvas={(e) => {
-  if (gameState === "playing") {
-    handleShootStart(e)
-  }
-}}
-onTouchEndCanvas={(e) => {
-  if (gameState === "playing") {
-    handleShootEnd(e)
-  }
-}}
+        onTouchStart={mobileControls.handleTouchStart}
+        onTouchMove={mobileControls.handleTouchMove}
+        onTouchEnd={mobileControls.handleTouchEnd}
       />
 
-      {/* Orientation warning (mobile only) */}
-      {orientationWarning && isMobile && (
+      {/* Orientation warning */}
+      {mobileControls.orientationWarning && mobileControls.isMobile && (
         <div className="fixed inset-0 bg-black/95 flex items-center justify-center z-50">
           <div className="text-center text-white px-6">
             <p className="text-5xl mb-6">🔄</p>
             <p className="text-2xl font-bold mb-2">Flip Your Device</p>
-            <p className="text-lg text-gray-400">The game is in landscape mode</p>
           </div>
         </div>
       )}
