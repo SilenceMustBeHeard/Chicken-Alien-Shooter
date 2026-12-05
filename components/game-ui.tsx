@@ -62,10 +62,11 @@ export function GameUI(props: GameUIProps) {
   } = props
 
   return (
-    <div className="relative w-full h-screen bg-gradient-to-b from-slate-900 to-slate-950 flex items-center justify-center overflow-hidden">
+    <div className="relative w-full h-screen bg-gradient-to-b from-slate-900 to-slate-950 flex items-center justify-center overflow-hidden touch-none">
       <canvas
         ref={canvasRef}
-       className="border-2 border-slate-700 rounded-lg shadow-2xl"
+        className="border-2 border-slate-700 rounded-lg shadow-2xl"
+        style={{ touchAction: "none" }}
         onMouseMove={onMouseMove}
         onMouseDown={onMouseDown}
         onMouseUp={onMouseUp}
@@ -146,7 +147,7 @@ export function GameUI(props: GameUIProps) {
           {/* Stun — up left */}
           <button
             type="button"
-            className="absolute top-20 left-6 h-14 w-14 rounded-full border-2 border-yellow-300/40 bg-yellow-500/30 backdrop-blur-sm text-2xl flex items-center justify-center active:bg-yellow-500/60 touch-none select-none z-10"
+            className="absolute top-20 left-6 h-14 w-14 rounded-full border-2 border-yellow-300/40 bg-yellow-500/30 backdrop-blur-sm text-2xl flex items-center justify-center active:bg-yellow-500/60 z-10"
             onTouchStart={(e) => {
               e.preventDefault()
               e.stopPropagation()
@@ -159,7 +160,7 @@ export function GameUI(props: GameUIProps) {
           {/* Charge — up right */}
           <button
             type="button"
-            className="absolute top-20 right-6 h-14 w-14 rounded-full border-2 border-orange-300/40 bg-orange-500/30 backdrop-blur-sm text-2xl flex items-center justify-center active:bg-orange-500/60 touch-none select-none z-10"
+            className="absolute top-20 right-6 h-14 w-14 rounded-full border-2 border-orange-300/40 bg-orange-500/30 backdrop-blur-sm text-2xl flex items-center justify-center active:bg-orange-500/60 z-10"
             onTouchStart={(e) => {
               e.preventDefault()
               e.stopPropagation()
@@ -169,20 +170,20 @@ export function GameUI(props: GameUIProps) {
             ⚡
           </button>
 
-          {/* Joystick visual down left */}
+          {/* Joystick visual - left */}
           <div
             className="absolute bottom-6 left-6 h-32 w-32 rounded-full border-2 border-white/20 bg-white/5 backdrop-blur-sm pointer-events-none z-10"
             style={{ opacity: joystickActive ? 0.7 : 0.3 }}
           >
             <div
-              className="absolute top-1/2 left-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/40 bg-white/30 shadow-lg"
+              className="absolute top-1/2 left-1/2 h-14 w-14 rounded-full border-2 border-white/40 bg-white/30 shadow-lg"
               style={{
                 transform: `translate(calc(-50% + ${joystickPos.x * 40}px), calc(-50% + ${joystickPos.y * 40}px))`,
               }}
             />
           </div>
 
-          {/* Aim indicator — down right */}
+          {/* Aim indicator — right */}
           <div
             className="absolute bottom-6 right-6 h-32 w-32 rounded-full border-2 border-red-300/20 bg-red-500/5 backdrop-blur-sm pointer-events-none z-10"
             style={{ opacity: aimActive ? 0.7 : 0.3 }}
