@@ -51,6 +51,7 @@ export function useMobileControls(options: UseMobileControlsOptions) {
   }, [isMobile])
 
   const handleTouchStart = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    e.preventDefault()
     const canvas = e.currentTarget
     const rect = canvas.getBoundingClientRect()
     const midX = rect.left + rect.width / 2
