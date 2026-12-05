@@ -65,7 +65,7 @@ export function GameUI(props: GameUIProps) {
     <div className="relative w-full h-screen bg-gradient-to-b from-slate-900 to-slate-950 flex items-center justify-center overflow-hidden">
       <canvas
         ref={canvasRef}
-        className="border-2 border-slate-700 rounded-lg shadow-2xl touch-none"
+       className="border-2 border-slate-700 rounded-lg shadow-2xl"
         onMouseMove={onMouseMove}
         onMouseDown={onMouseDown}
         onMouseUp={onMouseUp}
