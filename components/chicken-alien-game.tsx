@@ -130,17 +130,17 @@ export function ChickenAlienGame() {
     stunSound,
   } = useAudio(soundEnabled)
 
-  // Mobile controls (приема playerRef)
-  const mobileControls = useMobileControls({
-    playerRef,
-    onStun: () => {
-      pendingStunRef.current = true
-    },
-    onCharge: () => {
-      pendingChargeRef.current = true
-    },
-  })
-
+const mobileControls = useMobileControls({
+  canvasRef,
+  playerRef,
+  enabled: gameState === "playing",
+  onStun: () => {
+    pendingStunRef.current = true
+  },
+  onCharge: () => {
+    pendingChargeRef.current = true
+  },
+})
   // Shoot
   const shoot = (canvas: HTMLCanvasElement, angle?: number) => {
     const player = playerRef.current
@@ -566,10 +566,7 @@ export function ChickenAlienGame() {
     }
   }
 
-  const handleTouchMove = (e: React.TouchEvent<HTMLCanvasElement>) => {
-    
-    mobileControls.handleTouchMove(e)
-  }
+
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current
@@ -613,7 +610,7 @@ export function ChickenAlienGame() {
       screenShakeYRef.current = 0
     }
 
-    // Pending stun 
+    // Pending stun
     if (pendingStunRef.current) {
       pendingStunRef.current = false
       stunSound()
@@ -628,7 +625,7 @@ export function ChickenAlienGame() {
       }
     }
 
-    // Pending charge 
+    // Pending charge
     if (pendingChargeRef.current) {
       pendingChargeRef.current = false
       chargeSound()
@@ -1005,31 +1002,40 @@ export function ChickenAlienGame() {
 
   return (
     <>
-      <GameUI
-        gameState={gameState}
-        finalScore={finalScore}
-        finalKillCount={finalKillCount}
-        finalWave={finalWave}
-        soundEnabled={soundEnabled}
-        isMobile={mobileControls.isMobile}
-        joystickActive={mobileControls.joystickActive}
-        joystickPos={mobileControls.joystickPos}
-        shootButtonPressed={mobileControls.shootButtonPressed}
-        aimActive={mobileControls.aimActive}
-        onStartGame={startGame}
-        onRestartGame={restartGame}
-        onToggleSound={() => setSoundEnabled(!soundEnabled)}
-        onInitAudio={initAudio}
-        onStun={mobileControls.triggerStun}
-        onCharge={mobileControls.triggerCharge}
-        canvasRef={canvasRef}
-        onMouseMove={handleMouseMove}
-        onMouseDown={handleMouseDown}
-        onMouseUp={handleMouseUp}
-        onTouchStart={mobileControls.handleTouchStart}
-        onTouchMove={mobileControls.handleTouchMove}
-        onTouchEnd={mobileControls.handleTouchEnd}
-      />
+     <GameUI
+  gameState={gameState}
+  finalScore={finalScore}
+  finalKillCount={finalKillCount}
+  finalWave={finalWave}
+  soundEnabled={soundEnabled}
+  isMobile={mobileControls.isMobile}
+
+  joystickActive={mobileControls.joystickActive}
+  joystickPos={mobileControls.joystickPos}
+  joystickOrigin={mobileControls.joystickOrigin}
+
+  shootButtonPressed={mobileControls.shootButtonPressed}
+  aimActive={mobileControls.aimActive}
+  aimPointerPos={mobileControls.aimPointerPos}
+
+  onStartGame={startGame}
+  onRestartGame={restartGame}
+  onToggleSound={() => setSoundEnabled(!soundEnabled)}
+  onInitAudio={initAudio}
+
+  onStun={mobileControls.triggerStun}
+  onCharge={mobileControls.triggerCharge}
+
+  canvasRef={canvasRef}
+  onMouseMove={handleMouseMove}
+  onMouseDown={handleMouseDown}
+  onMouseUp={handleMouseUp}
+
+  onMobilePointerDown={mobileControls.handlePointerDown}
+  onMobilePointerMove={mobileControls.handlePointerMove}
+  onMobilePointerUp={mobileControls.handlePointerUp}
+  onMobilePointerCancel={mobileControls.handlePointerCancel}
+/>
 
       {/* Orientation warning */}
       {mobileControls.orientationWarning && mobileControls.isMobile && (

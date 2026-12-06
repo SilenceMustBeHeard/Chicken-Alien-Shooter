@@ -1,9 +1,15 @@
+
 "use client"
 
 import type React from "react"
 import { Button } from "@/components/ui/button"
 import { Volume2, VolumeX } from "lucide-react"
 import type { GameState } from "@/lib/game/types"
+
+type PointerPosition = {
+  x: number
+  y: number
+}
 
 export type GameUIProps = {
   gameState: GameState
@@ -12,10 +18,14 @@ export type GameUIProps = {
   finalWave: number
   soundEnabled: boolean
   isMobile: boolean
+
   joystickActive: boolean
   joystickPos: { x: number; y: number }
+  joystickOrigin: PointerPosition | null
+
   shootButtonPressed: boolean
   aimActive: boolean
+  aimPointerPos: PointerPosition | null
 
   onStartGame: () => void
   onRestartGame: () => void
@@ -26,12 +36,15 @@ export type GameUIProps = {
   onCharge: () => void
 
   canvasRef: React.RefObject<HTMLCanvasElement | null>
+
   onMouseMove: (e: React.MouseEvent<HTMLCanvasElement>) => void
   onMouseDown: () => void
   onMouseUp: () => void
-  onTouchStart: (e: React.TouchEvent<HTMLCanvasElement>) => void
-  onTouchMove: (e: React.TouchEvent<HTMLCanvasElement>) => void
-  onTouchEnd: (e: React.TouchEvent<HTMLCanvasElement>) => void
+
+  onMobilePointerDown: (e: React.PointerEvent<HTMLDivElement>) => void
+  onMobilePointerMove: (e: React.PointerEvent<HTMLDivElement>) => void
+  onMobilePointerUp: (e: React.PointerEvent<HTMLDivElement>) => void
+  onMobilePointerCancel: (e: React.PointerEvent<HTMLDivElement>) => void
 }
 
 export function GameUI(props: GameUIProps) {
@@ -42,59 +55,158 @@ export function GameUI(props: GameUIProps) {
     finalWave,
     soundEnabled,
     isMobile,
+
     joystickActive,
     joystickPos,
+    joystickOrigin,
+
     shootButtonPressed,
     aimActive,
+    aimPointerPos,
+
     onStartGame,
     onRestartGame,
     onToggleSound,
     onInitAudio,
     onStun,
     onCharge,
+
     canvasRef,
     onMouseMove,
     onMouseDown,
     onMouseUp,
-    onTouchStart,
-    onTouchMove,
-    onTouchEnd,
+
+    onMobilePointerDown,
+    onMobilePointerMove,
+    onMobilePointerUp,
+    onMobilePointerCancel,
   } = props
 
+  const handleAbility = (
+    e: React.PointerEvent<HTMLButtonElement>,
+    action: () => void
+  ) => {
+    e.preventDefault()
+    e.stopPropagation()
+
+    if (!e.isPrimary && e.pointerType === "mouse") return
+
+    action()
+  }
+
   return (
-    <div className="relative w-full h-screen bg-gradient-to-b from-slate-900 to-slate-950 flex items-center justify-center overflow-hidden touch-none">
+    <div className="relative flex h-[100dvh] w-full select-none items-center justify-center overflow-hidden bg-gradient-to-b from-slate-900 to-slate-950 touch-none">
+
+      {/* Game Canvas */}
       <canvas
         ref={canvasRef}
         className="border-2 border-slate-700 rounded-lg shadow-2xl"
-        style={{ touchAction: "none" }}
+        style={{
+          touchAction: "none",
+        }}
         onMouseMove={onMouseMove}
         onMouseDown={onMouseDown}
         onMouseUp={onMouseUp}
-        onTouchStart={onTouchStart}
-        onTouchMove={onTouchMove}
-        onTouchEnd={onTouchEnd}
-        onTouchCancel={onTouchEnd}
+        onMouseLeave={onMouseUp}
       />
+
+      {/* Mobile Input Layer */}
+      {isMobile && gameState === "playing" && (
+        <div
+          className="absolute inset-0 z-10 overflow-hidden"
+          style={{
+            touchAction: "none",
+            userSelect: "none",
+            WebkitUserSelect: "none",
+          }}
+          onPointerDown={onMobilePointerDown}
+          onPointerMove={onMobilePointerMove}
+          onPointerUp={onMobilePointerUp}
+          onPointerCancel={onMobilePointerCancel}
+          onLostPointerCapture={onMobilePointerCancel}
+        >
+
+          {/* Floating Joystick */}
+          {joystickOrigin && (
+            <div
+              className="absolute h-32 w-32 rounded-full border-2 border-cyan-300/30 bg-cyan-500/10 backdrop-blur-md pointer-events-none"
+              style={{
+                left: joystickOrigin.x,
+                top: joystickOrigin.y,
+                transform: "translate(-50%, -50%)",
+                opacity: joystickActive ? 0.85 : 0,
+              }}
+            >
+              <div
+                className="absolute left-1/2 top-1/2 h-14 w-14 rounded-full border-2 border-cyan-200/70 bg-cyan-400/40 shadow-[0_0_20px_rgba(34,211,238,0.35)]"
+                style={{
+                  transform: `translate(calc(-50% + ${joystickPos.x * 42}px), calc(-50% + ${joystickPos.y * 42}px))`,
+                }}
+              />
+            </div>
+          )}
+
+          {/* Aim Reticle */}
+          {aimActive && aimPointerPos && (
+            <div
+              className="absolute pointer-events-none"
+              style={{
+                left: aimPointerPos.x,
+                top: aimPointerPos.y,
+                transform: "translate(-50%, -50%)",
+              }}
+            >
+              <div className="relative flex h-16 w-16 items-center justify-center rounded-full border-2 border-red-400/70 bg-red-500/10 shadow-[0_0_20px_rgba(248,113,113,0.25)]">
+                <div className="h-2 w-2 rounded-full bg-red-400" />
+                <div className="absolute h-full w-px bg-red-400/60" />
+                <div className="absolute h-px w-full bg-red-400/60" />
+              </div>
+
+              <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-bold tracking-widest text-red-300">
+                {shootButtonPressed ? "FIRING" : "AIM"}
+              </div>
+            </div>
+          )}
+
+          {/* Control Zone Hints */}
+          {!joystickActive && !aimActive && (
+            <>
+              <div className="absolute bottom-8 left-8 text-cyan-100/25 text-xs font-bold tracking-widest pointer-events-none">
+                MOVE
+              </div>
+              <div className="absolute bottom-8 right-8 text-red-100/25 text-xs font-bold tracking-widest pointer-events-none">
+                AIM / FIRE
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Start Menu */}
       {gameState === "menu" && (
-        <div className="absolute inset-0 bg-black/80 flex items-center justify-center backdrop-blur-sm z-20">
-          <div className="text-center space-y-6 px-4">
-            <h1 className="text-6xl font-bold text-yellow-400 drop-shadow-lg animate-pulse">
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/80 backdrop-blur-sm">
+          <div className="space-y-6 px-4 text-center">
+            <h1 className="animate-pulse text-5xl font-bold text-yellow-400 drop-shadow-lg sm:text-6xl">
               Chicken vs Aliens
             </h1>
-            <p className="text-xl text-gray-300 max-w-md mx-auto">
+
+            <p className="mx-auto max-w-md text-lg text-gray-300 sm:text-xl">
               Survive as long as possible against the alien invasion!
             </p>
+
             <div className="space-y-2 text-sm text-gray-400">
               <p>WASD or Arrow Keys to move</p>
-              <p>Mouse or Touch to aim and shoot</p>
+              <p>Mouse to aim and shoot</p>
               <p>SPACE for Caca-Doo stun</p>
               <p>Q for Charge</p>
+              <p className="pt-2 text-cyan-300">
+                Mobile: Left side to move · Right side to aim and fire
+              </p>
             </div>
+
             <button
               onClick={onStartGame}
-              className="px-8 py-4 bg-yellow-500 hover:bg-yellow-400 text-black font-bold text-xl rounded-lg shadow-lg transition-all duration-200 hover:scale-105 active:scale-95"
+              className="rounded-lg bg-yellow-500 px-8 py-4 text-xl font-bold text-black shadow-lg transition-all duration-200 hover:scale-105 hover:bg-yellow-400 active:scale-95"
             >
               Play
             </button>
@@ -104,27 +216,75 @@ export function GameUI(props: GameUIProps) {
 
       {/* Game Over */}
       {gameState === "gameOver" && (
-        <div className="absolute inset-0 bg-black/80 flex items-center justify-center backdrop-blur-sm z-20">
-          <div className="text-center space-y-6 px-4">
-            <h2 className="text-5xl font-bold text-red-500 drop-shadow-lg">Game Over</h2>
-            <div className="space-y-3 text-2xl text-white">
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/80 backdrop-blur-sm">
+          <div className="space-y-6 px-4 text-center">
+            <h2 className="text-5xl font-bold text-red-500 drop-shadow-lg">
+              Game Over
+            </h2>
+
+            <div className="space-y-3 text-white">
               <p className="text-3xl font-bold text-yellow-400">
                 Survival Time:{" "}
                 {Math.floor(finalScore / 60 / 60)
                   .toString()
                   .padStart(2, "0")}
-                :{(Math.floor(finalScore / 60) % 60).toString().padStart(2, "0")}
+                :
+                {(Math.floor(finalScore / 60) % 60)
+                  .toString()
+                  .padStart(2, "0")}
               </p>
-              <p className="text-2xl text-green-400">Total Kills: {finalKillCount}</p>
-              <p className="text-xl text-gray-400">Waves Survived: {finalWave}</p>
+
+              <p className="text-2xl text-green-400">
+                Total Kills: {finalKillCount}
+              </p>
+
+              <p className="text-xl text-gray-400">
+                Waves Survived: {finalWave}
+              </p>
             </div>
+
             <button
               onClick={onRestartGame}
-              className="px-8 py-4 bg-green-500 hover:bg-green-400 text-black font-bold text-xl rounded-lg shadow-lg transition-all duration-200 hover:scale-105 active:scale-95"
+              className="rounded-lg bg-green-500 px-8 py-4 text-xl font-bold text-black shadow-lg transition-all duration-200 hover:scale-105 hover:bg-green-400 active:scale-95"
             >
               Restart
             </button>
           </div>
+        </div>
+      )}
+
+      {/* STUN and CHARGE */}
+      {isMobile && gameState === "playing" && (
+        <div
+          className="absolute right-4 top-4 z-20 flex gap-3 sm:right-6 sm:top-6"
+          style={{
+            paddingTop: "env(safe-area-inset-top)",
+            paddingRight: "env(safe-area-inset-right)",
+          }}
+        >
+          <button
+            type="button"
+            aria-label="Activate stun"
+            onPointerDown={(e) => handleAbility(e, onStun)}
+            className="flex h-14 w-14 flex-col items-center justify-center rounded-2xl border border-yellow-300/50 bg-yellow-500/25 text-2xl text-yellow-200 shadow-lg backdrop-blur-md transition active:scale-90 active:bg-yellow-500/60"
+          >
+            💥
+            <span className="text-[9px] font-black tracking-wider">
+              STUN
+            </span>
+          </button>
+
+          <button
+            type="button"
+            aria-label="Activate charge"
+            onPointerDown={(e) => handleAbility(e, onCharge)}
+            className="flex h-14 w-14 flex-col items-center justify-center rounded-2xl border border-orange-300/50 bg-orange-500/25 text-2xl text-orange-200 shadow-lg backdrop-blur-md transition active:scale-90 active:bg-orange-500/60"
+          >
+            ⚡
+            <span className="text-[9px] font-black tracking-wider">
+              CHARGE
+            </span>
+          </button>
         </div>
       )}
 
@@ -136,64 +296,12 @@ export function GameUI(props: GameUIProps) {
         }}
         size="icon"
         variant="secondary"
-        className="absolute right-2 top-2 bg-purple-900/80 hover:bg-purple-800 z-30"
+        className={`absolute left-3 top-3 z-30 bg-purple-900/80 hover:bg-purple-800 ${
+          isMobile ? "h-11 w-11" : ""
+        }`}
       >
         {soundEnabled ? <Volume2 /> : <VolumeX />}
       </Button>
-
-      {/* Mobile Controls */}
-      {isMobile && gameState === "playing" && (
-        <>
-          {/* Stun — up left */}
-          <button
-            type="button"
-            className="absolute top-20 left-6 h-14 w-14 rounded-full border-2 border-yellow-300/40 bg-yellow-500/30 backdrop-blur-sm text-2xl flex items-center justify-center active:bg-yellow-500/60 z-10"
-            onTouchStart={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              onStun()
-            }}
-          >
-            💥
-          </button>
-
-          {/* Charge — up right */}
-          <button
-            type="button"
-            className="absolute top-20 right-6 h-14 w-14 rounded-full border-2 border-orange-300/40 bg-orange-500/30 backdrop-blur-sm text-2xl flex items-center justify-center active:bg-orange-500/60 z-10"
-            onTouchStart={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              onCharge()
-            }}
-          >
-            ⚡
-          </button>
-
-          {/* Joystick visual - left */}
-          <div
-            className="absolute bottom-6 left-6 h-32 w-32 rounded-full border-2 border-white/20 bg-white/5 backdrop-blur-sm pointer-events-none z-10"
-            style={{ opacity: joystickActive ? 0.7 : 0.3 }}
-          >
-            <div
-              className="absolute top-1/2 left-1/2 h-14 w-14 rounded-full border-2 border-white/40 bg-white/30 shadow-lg"
-              style={{
-                transform: `translate(calc(-50% + ${joystickPos.x * 40}px), calc(-50% + ${joystickPos.y * 40}px))`,
-              }}
-            />
-          </div>
-
-          {/* Aim indicator — right */}
-          <div
-            className="absolute bottom-6 right-6 h-32 w-32 rounded-full border-2 border-red-300/20 bg-red-500/5 backdrop-blur-sm pointer-events-none z-10"
-            style={{ opacity: aimActive ? 0.7 : 0.3 }}
-          >
-            <div className="absolute inset-0 flex items-center justify-center text-4xl">
-              🥚
-            </div>
-          </div>
-        </>
-      )}
     </div>
   )
 }
