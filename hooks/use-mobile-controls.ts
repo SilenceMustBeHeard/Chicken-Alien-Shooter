@@ -1,4 +1,3 @@
-
 "use client"
 
 import {
@@ -11,7 +10,7 @@ import {
 } from "react"
 import type { Player } from "@/lib/game/types"
 
-export type MobileControlRole = "joystick" | "shoot"
+export type MobileControlRole = "move" | "aim"
 
 type PointerPosition = {
   x: number
@@ -32,15 +31,11 @@ export type UseMobileControlsOptions = {
 }
 
 const MAX_JOYSTICK_DISTANCE = 58
+const MAX_AIM_DISTANCE = 52
+const AIM_DEADZONE = 6
 
 export function useMobileControls(options: UseMobileControlsOptions) {
-  const {
-    canvasRef,
-    playerRef,
-    enabled,
-    onStun,
-    onCharge,
-  } = options
+  const { enabled, onStun, onCharge } = options
 
   const [isMobile, setIsMobile] = useState(false)
   const [orientationWarning, setOrientationWarning] = useState(false)
@@ -53,8 +48,7 @@ export function useMobileControls(options: UseMobileControlsOptions) {
   const [shootButtonPressed, setShootButtonPressed] = useState(false)
   const [aimAngle, setAimAngle] = useState(0)
   const [aimActive, setAimActive] = useState(false)
-  const [aimPointerPos, setAimPointerPos] =
-    useState<PointerPosition | null>(null)
+  const [aimJoystickPos, setAimJoystickPos] = useState({ x: 0, y: 0 })
 
   const activePointersRef = useRef<Map<number, ActivePointer>>(new Map())
 
@@ -67,10 +61,9 @@ export function useMobileControls(options: UseMobileControlsOptions) {
 
     setShootButtonPressed(false)
     setAimActive(false)
-    setAimPointerPos(null)
+    setAimJoystickPos({ x: 0, y: 0 })
   }, [])
 
-  // Detect touch-capable devices.
   useEffect(() => {
     const detectMobile = () => {
       setIsMobile(
@@ -82,14 +75,11 @@ export function useMobileControls(options: UseMobileControlsOptions) {
     detectMobile()
   }, [])
 
-  // Monitor device orientation.
   useEffect(() => {
     if (!isMobile) return
 
     const checkOrientation = () => {
-      setOrientationWarning(
-        window.innerHeight > window.innerWidth
-      )
+      setOrientationWarning(window.innerHeight > window.innerWidth)
     }
 
     checkOrientation()
@@ -103,96 +93,100 @@ export function useMobileControls(options: UseMobileControlsOptions) {
     }
   }, [isMobile])
 
-  // Release all active controls when gameplay stops.
   useEffect(() => {
     if (!enabled) {
       resetControls()
     }
   }, [enabled, resetControls])
 
-  // Convert viewport coordinates into actual game-world coordinates.
-  const updateAim = useCallback((clientX: number, clientY: number) => {
-    const canvas = canvasRef.current
-    const player = playerRef.current
+  const updateAimVector = useCallback((dx: number, dy: number) => {
+    const distance = Math.sqrt(dx * dx + dy * dy)
 
-    if (!canvas || !player) return
+    if (distance <= AIM_DEADZONE) {
+      setAimJoystickPos({ x: 0, y: 0 })
+      return
+    }
 
-    const rect = canvas.getBoundingClientRect()
+    const normalizedDistance =
+      Math.min(distance, MAX_AIM_DISTANCE) / MAX_AIM_DISTANCE
 
-    if (!rect.width || !rect.height) return
+    const normalizedX = dx / distance
+    const normalizedY = dy / distance
 
-    const x = Math.max(
-      0,
-      Math.min(
-        canvas.width,
-        ((clientX - rect.left) / rect.width) * canvas.width
-      )
-    )
+    setAimJoystickPos({
+      x: normalizedX * normalizedDistance,
+      y: normalizedY * normalizedDistance,
+    })
 
-    const y = Math.max(
-      0,
-      Math.min(
-        canvas.height,
-        ((clientY - rect.top) / rect.height) * canvas.height
-      )
-    )
-
-    setAimAngle(
-      Math.atan2(y - player.y, x - player.x)
-    )
-  }, [canvasRef, playerRef])
+    setAimAngle(Math.atan2(dy, dx))
+  }, [])
 
   const handlePointerDown = useCallback(
-    (e: PointerEvent<HTMLDivElement>) => {
+    (
+      e: PointerEvent<HTMLDivElement>,
+      role: MobileControlRole
+    ) => {
       if (!enabled || !isMobile) return
 
       e.preventDefault()
 
-      const layer = e.currentTarget
-      const rect = layer.getBoundingClientRect()
+      const element = e.currentTarget
+      const rect = element.getBoundingClientRect()
+      const activePointers = activePointersRef.current
 
-      const existingPointers = activePointersRef.current
-
-      const role: MobileControlRole =
-        e.clientX < rect.left + rect.width / 2
-          ? "joystick"
-          : "shoot"
-
-      // One pointer per control zone.
       const roleAlreadyActive = Array.from(
-        existingPointers.values()
+        activePointers.values()
       ).some((pointer) => pointer.role === role)
 
       if (roleAlreadyActive) return
 
       try {
-        layer.setPointerCapture(e.pointerId)
+        element.setPointerCapture(e.pointerId)
       } catch {
         // Pointer may already have been released.
       }
 
-      const origin = {
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top,
+      if (role === "move") {
+        const origin = {
+          x: e.clientX,
+          y: e.clientY,
+        }
+
+        activePointers.set(e.pointerId, {
+          role,
+          origin,
+        })
+
+        setJoystickOrigin({
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top,
+        })
+
+        setJoystickActive(true)
+        setJoystickPos({ x: 0, y: 0 })
+        return
       }
 
-      existingPointers.set(e.pointerId, {
+      // Aim joystick always uses the fixed center of its control pad.
+      const origin = {
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+      }
+
+      activePointers.set(e.pointerId, {
         role,
         origin,
       })
 
-      if (role === "joystick") {
-        setJoystickOrigin(origin)
-        setJoystickActive(true)
-        setJoystickPos({ x: 0, y: 0 })
-      } else {
-        setShootButtonPressed(true)
-        setAimActive(true)
-        setAimPointerPos(origin)
-        updateAim(e.clientX, e.clientY)
-      }
+      setAimActive(true)
+      setShootButtonPressed(true)
+
+      updateAimVector(
+        e.clientX - origin.x,
+        e.clientY - origin.y
+      )
     },
-    [enabled, isMobile, updateAim]
+    [enabled, isMobile, updateAimVector]
   )
 
   const handlePointerMove = useCallback(
@@ -203,37 +197,32 @@ export function useMobileControls(options: UseMobileControlsOptions) {
 
       e.preventDefault()
 
-      const rect = e.currentTarget.getBoundingClientRect()
+      const dx = e.clientX - pointer.origin.x
+      const dy = e.clientY - pointer.origin.y
 
-      if (pointer.role === "joystick") {
-        const dx = e.clientX - (pointer.origin.x + rect.left)
-        const dy = e.clientY - (pointer.origin.y + rect.top)
-
+      if (pointer.role === "move") {
         const distance = Math.sqrt(dx * dx + dy * dy)
 
-        if (distance > 0.5) {
-          const normalizedDistance = Math.min(
-            distance,
-            MAX_JOYSTICK_DISTANCE
-          ) / MAX_JOYSTICK_DISTANCE
-
-          setJoystickPos({
-            x: (dx / distance) * normalizedDistance,
-            y: (dy / distance) * normalizedDistance,
-          })
-        } else {
+        if (distance <= 0.5) {
           setJoystickPos({ x: 0, y: 0 })
+          return
         }
-      } else {
-        setAimPointerPos({
-          x: e.clientX - rect.left,
-          y: e.clientY - rect.top,
+
+        const normalizedDistance =
+          Math.min(distance, MAX_JOYSTICK_DISTANCE) /
+          MAX_JOYSTICK_DISTANCE
+
+        setJoystickPos({
+          x: (dx / distance) * normalizedDistance,
+          y: (dy / distance) * normalizedDistance,
         })
 
-        updateAim(e.clientX, e.clientY)
+        return
       }
+
+      updateAimVector(dx, dy)
     },
-    [updateAim]
+    [updateAimVector]
   )
 
   const finishPointer = useCallback(
@@ -244,14 +233,14 @@ export function useMobileControls(options: UseMobileControlsOptions) {
 
       activePointersRef.current.delete(e.pointerId)
 
-      if (pointer.role === "joystick") {
+      if (pointer.role === "move") {
         setJoystickActive(false)
         setJoystickPos({ x: 0, y: 0 })
         setJoystickOrigin(null)
       } else {
         setShootButtonPressed(false)
         setAimActive(false)
-        setAimPointerPos(null)
+        setAimJoystickPos({ x: 0, y: 0 })
       }
 
       try {
@@ -265,8 +254,19 @@ export function useMobileControls(options: UseMobileControlsOptions) {
     []
   )
 
-  const handlePointerUp = finishPointer
-  const handlePointerCancel = finishPointer
+  const handleMovePointerDown = useCallback(
+    (e: PointerEvent<HTMLDivElement>) => {
+      handlePointerDown(e, "move")
+    },
+    [handlePointerDown]
+  )
+
+  const handleAimPointerDown = useCallback(
+    (e: PointerEvent<HTMLDivElement>) => {
+      handlePointerDown(e, "aim")
+    },
+    [handlePointerDown]
+  )
 
   return {
     isMobile,
@@ -279,12 +279,13 @@ export function useMobileControls(options: UseMobileControlsOptions) {
     shootButtonPressed,
     aimAngle,
     aimActive,
-    aimPointerPos,
+    aimJoystickPos,
 
-    handlePointerDown,
+    handleMovePointerDown,
+    handleAimPointerDown,
     handlePointerMove,
-    handlePointerUp,
-    handlePointerCancel,
+    handlePointerUp: finishPointer,
+    handlePointerCancel: finishPointer,
 
     resetControls,
 
