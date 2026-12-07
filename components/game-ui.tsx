@@ -25,7 +25,7 @@ export type GameUIProps = {
 
   shootButtonPressed: boolean
   aimActive: boolean
-  aimPointerPos: PointerPosition | null
+  aimJoystickPos: { x: number; y: number }
 
   onStartGame: () => void
   onRestartGame: () => void
@@ -41,7 +41,8 @@ export type GameUIProps = {
   onMouseDown: () => void
   onMouseUp: () => void
 
-  onMobilePointerDown: (e: React.PointerEvent<HTMLDivElement>) => void
+  onMovePointerDown: (e: React.PointerEvent<HTMLDivElement>) => void
+  onAimPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void
   onMobilePointerMove: (e: React.PointerEvent<HTMLDivElement>) => void
   onMobilePointerUp: (e: React.PointerEvent<HTMLDivElement>) => void
   onMobilePointerCancel: (e: React.PointerEvent<HTMLDivElement>) => void
@@ -62,7 +63,7 @@ export function GameUI(props: GameUIProps) {
 
     shootButtonPressed,
     aimActive,
-    aimPointerPos,
+    aimJoystickPos,
 
     onStartGame,
     onRestartGame,
@@ -76,7 +77,8 @@ export function GameUI(props: GameUIProps) {
     onMouseDown,
     onMouseUp,
 
-    onMobilePointerDown,
+    onMovePointerDown,
+    onAimPointerDown,
     onMobilePointerMove,
     onMobilePointerUp,
     onMobilePointerCancel,
@@ -113,72 +115,82 @@ export function GameUI(props: GameUIProps) {
       {/* Mobile Input Layer */}
       {isMobile && gameState === "playing" && (
         <div
-          className="absolute inset-0 z-10 overflow-hidden"
+          className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
           style={{
             touchAction: "none",
             userSelect: "none",
             WebkitUserSelect: "none",
           }}
-          onPointerDown={onMobilePointerDown}
-          onPointerMove={onMobilePointerMove}
-          onPointerUp={onMobilePointerUp}
-          onPointerCancel={onMobilePointerCancel}
-          onLostPointerCapture={onMobilePointerCancel}
         >
-
-          {/* Floating Joystick */}
-          {joystickOrigin && (
-            <div
-              className="absolute h-32 w-32 rounded-full border-2 border-cyan-300/30 bg-cyan-500/10 backdrop-blur-md pointer-events-none"
-              style={{
-                left: joystickOrigin.x,
-                top: joystickOrigin.y,
-                transform: "translate(-50%, -50%)",
-                opacity: joystickActive ? 0.85 : 0,
-              }}
-            >
+          {/* Left movement zone */}
+          <div
+            className="pointer-events-auto absolute inset-y-0 left-0 w-1/2"
+            style={{ touchAction: "none" }}
+            onPointerDown={onMovePointerDown}
+            onPointerMove={onMobilePointerMove}
+            onPointerUp={onMobilePointerUp}
+            onPointerCancel={onMobilePointerCancel}
+            onLostPointerCapture={onMobilePointerCancel}
+          >
+            {joystickOrigin && (
               <div
-                className="absolute left-1/2 top-1/2 h-14 w-14 rounded-full border-2 border-cyan-200/70 bg-cyan-400/40 shadow-[0_0_20px_rgba(34,211,238,0.35)]"
+                className="pointer-events-none absolute h-32 w-32 rounded-full border-2 border-cyan-300/30 bg-cyan-500/10 backdrop-blur-md"
                 style={{
-                  transform: `translate(calc(-50% + ${joystickPos.x * 42}px), calc(-50% + ${joystickPos.y * 42}px))`,
+                  left: joystickOrigin.x,
+                  top: joystickOrigin.y,
+                  transform: "translate(-50%, -50%)",
+                  opacity: joystickActive ? 0.85 : 0,
                 }}
-              />
-            </div>
-          )}
-
-          {/* Aim Reticle */}
-          {aimActive && aimPointerPos && (
-            <div
-              className="absolute pointer-events-none"
-              style={{
-                left: aimPointerPos.x,
-                top: aimPointerPos.y,
-                transform: "translate(-50%, -50%)",
-              }}
-            >
-              <div className="relative flex h-16 w-16 items-center justify-center rounded-full border-2 border-red-400/70 bg-red-500/10 shadow-[0_0_20px_rgba(248,113,113,0.25)]">
-                <div className="h-2 w-2 rounded-full bg-red-400" />
-                <div className="absolute h-full w-px bg-red-400/60" />
-                <div className="absolute h-px w-full bg-red-400/60" />
+              >
+                <div
+                  className="absolute left-1/2 top-1/2 h-14 w-14 rounded-full border-2 border-cyan-200/70 bg-cyan-400/40 shadow-[0_0_20px_rgba(34,211,238,0.35)]"
+                  style={{
+                    transform: `translate(calc(-50% + ${joystickPos.x * 42}px), calc(-50% + ${joystickPos.y * 42}px))`,
+                  }}
+                />
               </div>
+            )}
 
-              <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-bold tracking-widest text-red-300">
-                {shootButtonPressed ? "FIRING" : "AIM"}
-              </div>
-            </div>
-          )}
-
-          {/* Control Zone Hints */}
-          {!joystickActive && !aimActive && (
-            <>
-              <div className="absolute bottom-8 left-8 text-cyan-100/25 text-xs font-bold tracking-widest pointer-events-none">
+            {!joystickActive && (
+              <div className="pointer-events-none absolute bottom-8 left-8 text-xs font-bold tracking-widest text-cyan-100/25">
                 MOVE
               </div>
-              <div className="absolute bottom-8 right-8 text-red-100/25 text-xs font-bold tracking-widest pointer-events-none">
-                AIM / FIRE
-              </div>
-            </>
-          )}
+            )}
+          </div>
+
+          {/* Fixed bottom-right aim joystick */}
+          <div
+            className="pointer-events-auto absolute flex h-36 w-36 items-center justify-center rounded-full"
+            style={{
+              right: "calc(1.5rem + env(safe-area-inset-right))",
+              bottom: "calc(1.5rem + env(safe-area-inset-bottom))",
+              touchAction: "none",
+            }}
+            onPointerDown={onAimPointerDown}
+            onPointerMove={onMobilePointerMove}
+            onPointerUp={onMobilePointerUp}
+            onPointerCancel={onMobilePointerCancel}
+            onLostPointerCapture={onMobilePointerCancel}
+          >
+            <div
+              className={`absolute inset-2 rounded-full border-2 backdrop-blur-md transition-colors ${
+                aimActive
+                  ? "border-red-300/70 bg-red-500/20"
+                  : "border-red-300/30 bg-red-500/10"
+              }`}
+            />
+
+            <div
+              className="absolute left-1/2 top-1/2 h-14 w-14 rounded-full border-2 border-red-200/80 bg-red-400/50 shadow-[0_0_20px_rgba(248,113,113,0.35)]"
+              style={{
+                transform: `translate(calc(-50% + ${aimJoystickPos.x * 46}px), calc(-50% + ${aimJoystickPos.y * 46}px))`,
+              }}
+            />
+
+            <span className="absolute -bottom-5 text-[10px] font-black tracking-widest text-red-200/70">
+              {shootButtonPressed ? "FIRING" : "AIM / FIRE"}
+            </span>
+          </div>
         </div>
       )}
 
@@ -200,7 +212,7 @@ export function GameUI(props: GameUIProps) {
               <p>SPACE for Caca-Doo stun</p>
               <p>Q for Charge</p>
               <p className="pt-2 text-cyan-300">
-                Mobile: Left side to move · Right side to aim and fire
+                Mobile: Left joystick to move · Bottom-right joystick to aim and fire
               </p>
             </div>
 

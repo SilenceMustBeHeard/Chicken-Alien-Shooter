@@ -1016,7 +1016,7 @@ const mobileControls = useMobileControls({
 
   shootButtonPressed={mobileControls.shootButtonPressed}
   aimActive={mobileControls.aimActive}
-  aimPointerPos={mobileControls.aimPointerPos}
+  aimJoystickPos={mobileControls.aimJoystickPos}
 
   onStartGame={startGame}
   onRestartGame={restartGame}
@@ -1031,7 +1031,8 @@ const mobileControls = useMobileControls({
   onMouseDown={handleMouseDown}
   onMouseUp={handleMouseUp}
 
-  onMobilePointerDown={mobileControls.handlePointerDown}
+  onMovePointerDown={mobileControls.handleMovePointerDown}
+  onAimPointerDown={mobileControls.handleAimPointerDown}
   onMobilePointerMove={mobileControls.handlePointerMove}
   onMobilePointerUp={mobileControls.handlePointerUp}
   onMobilePointerCancel={mobileControls.handlePointerCancel}
